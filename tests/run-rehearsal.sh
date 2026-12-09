@@ -21,7 +21,7 @@
 #         sh tests/run-rehearsal.sh now later  only these cases
 #
 # Cases: now, later, window, cancel, interrupted, broken, installfail, nostart,
-#        carryfail, refused, uptodate, offline, windows,
+#        carryfail, refused, uptodate, newbuild, offline, windows,
 #        and five that run the helper alone, without PixInsight:
 #        noreopen, notrash, lost, unsigned, genuine
 #
@@ -490,8 +490,30 @@ case_uptodate() {
    start_update 'standin-pass!1' now fake-installer.sh
    show "$CONTROL/script-result.txt"
    check "the user is told that this is the newest version" has "$CONTROL/script-result.txt" "shown=You already have the newest version, PixInsight $HAVE."
+   check "the date of the installed build was read from the program file" grep -q -E '^have_date=20[0-9]{6}$' "$CONTROL/script-result.txt"
    check "no helper was started" absent "$WORK/status"
    check "nothing was downloaded" hasnot "$LOG" "download started"
+   finish
+}
+
+case_newbuild() {
+   echo; echo "== newbuild: the same version, in a newer build =="
+   # The stand-in page offers only the installed version, in installers dated 2020-01-01.
+   prepare --only-version "$HAVE"
+   start_update 'standin-pass!1' now fake-installer.sh --env "PI_UA_TEST_HAVE_DATE=20191231"
+   show "$CONTROL/script-result.txt"
+   check "a build dated one day later counts as the same build" has "$CONTROL/script-result.txt" "shown=You already have the newest version, PixInsight $HAVE."
+   check "no helper was started" absent "$WORK/status"
+   finish
+   prepare --only-version "$HAVE" --slow-ms 200
+   start_update 'standin-pass!1' now fake-installer.sh --env "PI_UA_TEST_HAVE_DATE=20191201"
+   show "$CONTROL/script-result.txt"
+   check "a build dated a month later is offered as an update" has "$CONTROL/script-result.txt" "shown=PixInsight $HAVE is downloading in the background"
+   check "the installer of that build was chosen" has "$CONTROL/script-result.txt" "file=PI-macosx-$CHIP-$HAVE-20200101-c.pkg"
+   wait_for 20 has "$WORK/status" "phase=downloading"
+   again cancel
+   wait_for 20 absent "$WORK/status"
+   check "the helper stopped after the cancel" sh -c "! pgrep -f '$WORK/helper.sh'"
    finish
 }
 
@@ -523,7 +545,7 @@ case_windows() {
 # -----------------------------------------------------------------------------
 
 sh "$ROOT/build/build.sh" >/dev/null || { echo "The build failed; run sh build/build.sh to see why."; exit 1; }
-[ $# -eq 0 ] && set -- now later window cancel interrupted broken installfail nostart carryfail refused uptodate offline windows noreopen notrash lost unsigned genuine
+[ $# -eq 0 ] && set -- now later window cancel interrupted broken installfail nostart carryfail refused uptodate newbuild offline windows noreopen notrash lost unsigned genuine
 [ -n "$HAVE" ] || { echo "No PixInsight was found at $APP."; exit 2; }
 echo "PixInsight on this computer: $HAVE. The stand-in download page offers: $NEW."
 for CASE in "$@"; do
@@ -532,7 +554,7 @@ for CASE in "$@"; do
       *) ALONE_CASE="" ;;
    esac
    case "$CASE" in
-      now|later|window|cancel|interrupted|broken|installfail|nostart|carryfail|refused|uptodate|offline|windows|noreopen|notrash|lost|unsigned|genuine) "case_$CASE" ;;
+      now|later|window|cancel|interrupted|broken|installfail|nostart|carryfail|refused|uptodate|newbuild|offline|windows|noreopen|notrash|lost|unsigned|genuine) "case_$CASE" ;;
       *) echo "unknown case: $CASE" ;;
    esac
 done

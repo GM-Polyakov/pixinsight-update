@@ -39,7 +39,7 @@
 #include "UpdateAssistant-page.jsh"
 #include "UpdateAssistant-helper.jsh"
 
-#define UA_VERSION "0.1.0"
+#define UA_VERSION "0.1.1"
 
 var UA = {
    base:      "https://pixinsight.com/dist/",
@@ -67,6 +67,15 @@ function UA_env( name )
    {
    }
    return ( v === undefined || v === null ) ? "" : String( v );
+}
+
+// A date as YYYYMMDD in UTC, or "" for something that is not a date.
+function UA_yyyymmdd( d )
+{
+   if ( !( d instanceof Date ) || isNaN( d.getTime() ) )
+      return "";
+   var m = d.getUTCMonth() + 1, day = d.getUTCDate();
+   return String( d.getUTCFullYear() ) + ( m < 10 ? "0" : "" ) + m + ( day < 10 ? "0" : "" ) + day;
 }
 
 function UA_megabytes( bytes )
@@ -116,6 +125,44 @@ UA.installed = function()
 {
    var parts = [ CoreApplication.versionMajor, CoreApplication.versionMinor, CoreApplication.versionRelease, CoreApplication.versionRevision ];
    return { version: parts, text: parts[0] + "." + parts[1] + "." + parts[2] + ( parts[3] > 0 ? "-" + parts[3] : "" ) };
+};
+
+// The date of the installed build, as YYYYMMDD, or "" if it cannot be read.
+// PixInsight tells a script its version and its build number, but not the
+// date that installer names carry. The program file keeps the date on which
+// it was built, so that date is taken, in UTC.
+UA.installedDate = function()
+{
+   if ( UA.test.test_have_date )
+      return String( UA.test.test_have_date );
+   try
+   {
+      var t = ( new FileInfo( String( CoreApplication.filePath ) ) ).lastModified;
+      var d = ( t instanceof Date ) ? t : new Date( t );
+      return UA_yyyymmdd( d );
+   }
+   catch ( x )
+   {
+      return "";
+   }
+};
+
+// True if an installer on the download page is newer than the installed
+// PixInsight: a higher version, or the same version in a later build.
+// "Later" means dated more than one day after the installed program file,
+// because a build made late in the day can carry the next day's date, and an
+// update that offers itself again after every install would be worse than
+// one that misses a rebuild of the following day.
+UA.isNewer = function( pick, have )
+{
+   var c = UA_Page.compareVersions( pick.version, have.version );
+   if ( c != 0 )
+      return c > 0;
+   var mine = UA.installedDate(), theirs = String( pick.date || "" );
+   if ( !/^\d{8}$/.test( mine ) || !/^\d{8}$/.test( theirs ) )
+      return false;
+   var next = new Date( Date.UTC( parseInt( mine.substring( 0, 4 ), 10 ), parseInt( mine.substring( 4, 6 ), 10 ) - 1, parseInt( mine.substring( 6, 8 ), 10 ) + 1 ) );
+   return theirs > UA_yyyymmdd( next );
 };
 
 UA.onMac = function()
@@ -897,11 +944,11 @@ UA.afterSignIn = function( html )
    var have = UA.installed(), any = UA.newestOfAny( html );
    if ( any == null )
       return UA_TEXT.noInstaller;
-   if ( UA_Page.compareVersions( any.version, have.version ) <= 0 )
+   if ( !UA.isNewer( any, have ) )
       return UA_fill( UA_TEXT.upToDate, have.text );
    // Something newer exists. Is it there for this Mac's chip?
    var pick = UA.choose( html );
-   if ( pick == null || UA_Page.compareVersions( pick.version, have.version ) <= 0 )
+   if ( pick == null || !UA.isNewer( pick, have ) )
       return UA_TEXT.noInstaller;
    if ( !UA.startHelper( pick ) )
       return UA_TEXT.cantStart;
@@ -1002,7 +1049,7 @@ function UA_rehearsal()
    UA.signInURL = base + "browser.php";
    UA.resetURL = base + "reset_password.html";
 
-   var names = [ "test_answer", "test_retry", "test_installer", "test_home", "test_pkgutil", "test_signature", "test_downloads", "test_quiet", "test_old" ];
+   var names = [ "test_answer", "test_retry", "test_installer", "test_home", "test_pkgutil", "test_signature", "test_downloads", "test_quiet", "test_old", "test_have_date" ];
    for ( var i = 0; i < names.length; ++i )
    {
       var v = UA_env( "PI_UA_" + names[i].toUpperCase() );
@@ -1090,6 +1137,7 @@ function UA_rehearsal()
       else
       {
          lines.push( "installed=" + UA.installed().text );
+         lines.push( "have_date=" + UA.installedDate() );
          lines.push( "chip=" + UA.chip() );
          var r = UA.signIn( UA_env( "PI_USER" ), UA_env( "PI_PASS" ) );
          lines.push( "signin=" + ( r.ok ? "ok" : r.why ) );
