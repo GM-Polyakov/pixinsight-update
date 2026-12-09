@@ -130,6 +130,12 @@ stop_if_cancelled() {
 note "helper started for PixInsight $NEW (from $OLD); PixInsight is process $PI"
 
 # --- 1. Download -------------------------------------------------------------
+# A download that breaks off is tried again without asking, from where it
+# stopped, up to five times in a row. An attempt that brought new data starts
+# the count again, so a line that drops now and then gets through. The user
+# is asked only when five attempts in a row brought nothing.
+AUTO=0
+GOT_BEFORE=0
 while :; do
    status downloading "$(stat -f %z "$PKG" 2>/dev/null || echo 0)"
    # curl reads the address and the cookie from its input, so that neither
@@ -149,7 +155,18 @@ while :; do
    [ "$RC" -eq 0 ] && break
 
    note "curl ended with code $RC"
-   status stopped "$(stat -f %z "$PKG" 2>/dev/null || echo 0)"
+   GOT_NOW="$(stat -f %z "$PKG" 2>/dev/null || echo 0)"
+   [ "$GOT_NOW" -gt "$GOT_BEFORE" ] && AUTO=0
+   GOT_BEFORE="$GOT_NOW"
+   if [ "$AUTO" -lt 5 ]; then
+      AUTO=$((AUTO + 1))
+      note "trying again without asking, attempt $AUTO of 5, from byte $GOT_NOW"
+      WAITED=0
+      while [ "$WAITED" -lt 5 ]; do stop_if_cancelled; sleep 1; WAITED=$((WAITED + 1)); done
+      continue
+   fi
+   AUTO=0
+   status stopped "$GOT_NOW"
    if [ -n "$T_RETRY" ]; then
       CHOICE="$T_RETRY"
       T_RETRY="cancel"

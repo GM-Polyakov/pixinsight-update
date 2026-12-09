@@ -9,12 +9,12 @@
    </description>
 
    <platform os="macosx" arch="noarch" version="1.9.3:1.9.99">
-      <package fileName="20261209-UpdateAssistant-0.1.1.tar.gz"
-               sha1="ac10e3845830a19478b699f33a550907ad419b8d"
+      <package fileName="20261209-UpdateAssistant-0.1.2.tar.gz"
+               sha1="aebde38042f1fdc15161097256cf3bd34d64d94f"
                type="script"
                releaseDate="20261209">
          <title>
-            PixInsight Update Assistant 0.1.1
+            PixInsight Update Assistant 0.1.2
          </title>
          <remove>
             src/scripts/UpdateAssistant
@@ -33,12 +33,12 @@
    </platform>
 
    <platform os="windows" arch="noarch" version="1.9.3:1.9.99">
-      <package fileName="20261209-UpdateAssistant-0.1.1.tar.gz"
-               sha1="ac10e3845830a19478b699f33a550907ad419b8d"
+      <package fileName="20261209-UpdateAssistant-0.1.2.tar.gz"
+               sha1="aebde38042f1fdc15161097256cf3bd34d64d94f"
                type="script"
                releaseDate="20261209">
          <title>
-            PixInsight Update Assistant 0.1.1
+            PixInsight Update Assistant 0.1.2
          </title>
          <remove>
             src/scripts/UpdateAssistant

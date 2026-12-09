@@ -39,7 +39,7 @@
 #include "UpdateAssistant-page.jsh"
 #include "UpdateAssistant-helper.jsh"
 
-#define UA_VERSION "0.1.1"
+#define UA_VERSION "0.1.2"
 
 var UA = {
    base:      "https://pixinsight.com/dist/",

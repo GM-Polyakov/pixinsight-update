@@ -227,13 +227,14 @@ case_cancel() {
 }
 
 case_interrupted() {
-   echo; echo "== interrupted: the download breaks off once, and Try Again resumes it =="
+   echo; echo "== interrupted: the download breaks off once, and the helper resumes it without asking =="
    prepare --drop-first-mb 3
-   start_update 'standin-pass!1' now fake-installer.sh --env "PI_UA_TEST_RETRY=again"
+   start_update 'standin-pass!1' now fake-installer.sh --env "PI_UA_TEST_RETRY=cancel"
    wait_for_end
    show "$WORK/log.txt"
    check "the stand-in broke the first download off" has "$LOG" "broken off on purpose"
    check "the helper noticed" has "$WORK/log.txt" "curl ended with code"
+   check "it tried again by itself, and did not ask" has "$WORK/log.txt" "trying again without asking, attempt 1 of 5"
    check "the second attempt asked only for the missing part" has "$LOG" "(bytes "
    check "the update then went through" has "$FOLDER/PixInsight.app/Contents/version.txt" "new version"
    common_checks
